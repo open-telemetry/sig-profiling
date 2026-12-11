@@ -76,6 +76,21 @@ Parse the `profiles.proto` comment in `opentelemetry-proto-go`'s `Makefile` duri
 - Only covers Go; other language bindings would each need custom build glue outside `protoc`.
 - Adds a non-`protoc` generated file to `opentelemetry-proto-go`, where all package code currently comes directly from `protoc`.
 
+### YAML registry (Weaver) or Thrift IDL in `opentelemetry-proto`
+
+Define protocol constants outside `.proto` in `opentelemetry-proto` using a YAML registry with [Weaver](https://github.com/open-telemetry/weaver) (similar to `semantic-conventions`) or an Apache Thrift IDL (which supports first-class constants), and generate native constants for each language.
+
+**Pros:**
+
+- Keeps `.proto` files clean and works across all languages.
+- Supports arbitrary string constants, which could be useful if OTLP later has broader, long-lived needs for well-known metadata keys and values.
+
+**Cons:**
+
+- Heavy tooling overhead for a single temporary `v1development` integer that goes away at `v1`.
+- Downstream language repos (such as `opentelemetry-proto-go`, Java, Python, etc.) compile `.proto` files independently via `protoc`; every downstream repo would need to adopt the new generator or IDL in its build pipeline.
+- Placing the registry in `semantic-conventions` instead of `opentelemetry-proto` would decouple the version from `profiles.proto`'s release and dependency-update cadence.
+
 ### Pin the Go module version in a Collector test
 
 Add a Collector test that checks the imported `go.opentelemetry.io/proto/slim/otlp/profiles/v1development` version via `runtime/debug.ReadBuildInfo()` and fails whenever it changes.
@@ -96,3 +111,4 @@ Add a Collector test that checks the imported `go.opentelemetry.io/proto/slim/ot
 - **Single mutable enum value (`CURRENT = N`):** Changing the number of a single `PROFILES_DEVELOPMENT_VERSION_CURRENT` value in place is slightly simpler to read, but mutating enum numbers is unconventional in Protobuf and drops prior values that multi-version servers may want to reference.
 - **Dummy message field:** `proto3` does not allow custom defaults (`[default = N]`), so a dummy field would have to encode the version in its name or tag number and would leak into real message structs and schemas.
 - **`reserved` name on a message:** Keeps generated APIs clean, but reading it requires protobuf reflection and string parsing, which does not work when descriptors are stripped.
+- **Custom `FileOptions` extension:** Requires importing `google/protobuf/descriptor.proto`, allocating a public extension number, and either reflection or a custom `protoc` plugin across downstream repos (and conflicts in `opentelemetry-proto-go` where canonical and slim descriptors coexist).
