@@ -8,5 +8,7 @@ go.opentelemetry.io/proto/slim/otlp/collector/profiles/v1development v0.4.1 h1:p
 go.opentelemetry.io/proto/slim/otlp/collector/profiles/v1development v0.4.1/go.mod h1:MSbd82YGFGySHE+GsR2J7+RvMf7mgnknr7IFjsxfoTs=
 go.opentelemetry.io/proto/slim/otlp/profiles/v1development v0.4.1 h1:pso/53PWXaoGeW+/ww9WHKxoWTbTJBSmUH1VsiEmelU=
 go.opentelemetry.io/proto/slim/otlp/profiles/v1development v0.4.1/go.mod h1:axuN0N02xZ3l+3zFqWXXRBTC6766vGQ0PbeCh46kuXA=
+go.opentelemetry.io/proto/slim/otlp/profiles/v1development v0.5.0 h1:0gFbgG75EcIdOzh1bG/XvNPjHGQ+eb5ZEyoFhqCtjcw=
+go.opentelemetry.io/proto/slim/otlp/profiles/v1development v0.5.0/go.mod h1:XsKagApvIbzaUkS0b6PFERWzgZQZF0m2BlLfhq53deY=
 google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
 google.golang.org/protobuf v1.36.12/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
