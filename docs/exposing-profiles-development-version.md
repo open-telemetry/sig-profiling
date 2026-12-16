@@ -24,7 +24,44 @@ Other SDKs, exporters, and backends face the same gap if they want to read or te
 
 ## Proposal
 
-`proto3` has no top-level constants, so add a temporary, append-only enum to `opentelemetry/proto/profiles/v1development/profiles.proto`:
+Keep `profiles.proto` unchanged and generate the version constant in `opentelemetry-proto-go` during `make protobuf` (implemented in [opentelemetry-proto-go#786](https://github.com/open-telemetry/opentelemetry-proto-go/pull/786)).
+
+A small stdlib-only tool (`internal/tools/genprofilesversion`) parses the `// Current OTLP Profiles development version: <N>.` comment from the `opentelemetry-proto` submodule (failing if it is missing, duplicated, or malformed) and writes `development_version.go` into both `otlp/profiles/v1development` and `slim/otlp/profiles/v1development`:
+
+```go
+const DevelopmentVersion = "1"
+```
+
+Implementations must not dynamically advertise this constant at runtime. Instead, they declare their supported version explicitly and compare against it in tests, such as in the Collector:
+
+```go
+func TestProfilesDevelopmentVersionMatchesProto(t *testing.T) {
+	assert.Equal(t, gootlpprofiles.DevelopmentVersion, otlp.ProfilesDevelopmentVersion)
+}
+```
+
+Like the request metadata, the generated constants, generator, `Makefile` target, and tests are temporary and tracked for removal when Profiles moves from `v1development` to `v1` at Release Candidate in [#263](https://github.com/open-telemetry/sig-profiling/issues/263).
+
+### Tradeoffs
+
+**Pros:**
+
+- Keeps `profiles.proto` clean and avoids adding unused public types across all language bindings.
+- Catches both wire-breaking and semantic-only version bumps, with no false positives on compatible releases.
+- Exposes a string constant directly, matching the wire header/metadata format and `otlp.ProfilesDevelopmentVersion` without conversion.
+- Confined to `v1development` and tracked for removal at `v1` ([#263](https://github.com/open-telemetry/sig-profiling/issues/263)).
+
+**Cons:**
+
+- Only covers Go; other language bindings would need their own comment-parsing step if they want the same CI check.
+- Adds a non-`protoc` generated file and small generator tool to `opentelemetry-proto-go` (kept in sync by `make protobuf` and CI).
+- Relies on keeping the `profiles.proto` comment format consistent (caught immediately on `make sync` if it changes).
+
+## Alternatives Considered
+
+### Temporary append-only enum in `profiles.proto`
+
+Add an unreferenced top-level enum to `profiles.proto` (proposed in [opentelemetry-proto#903](https://github.com/open-telemetry/opentelemetry-proto/pull/903)):
 
 ```protobuf
 enum ProfilesDevelopmentVersion {
@@ -33,48 +70,17 @@ enum ProfilesDevelopmentVersion {
 }
 ```
 
-The enum is not used in any message field. Its highest numeric value is the current development version, and `UNSPECIFIED` (`0`) is never used. Each incompatible schema change appends `PROFILES_DEVELOPMENT_VERSION_<N> = <N>` (incrementing by one without modifying or removing existing values). Like the request metadata, the enum is removed when switching from `v1development` to `v1` at Release Candidate.
-
-With this enum, a Collector test can check that `ProfilesDevelopmentVersion` matches upstream:
-
-```go
-func TestProfilesDevelopmentVersionMatchesProto(t *testing.T) {
-	var latest int32
-	for v := range gootlpprofiles.ProfilesDevelopmentVersion_name {
-		latest = max(latest, v)
-	}
-	assert.Equal(t, strconv.Itoa(int(latest)), otlp.ProfilesDevelopmentVersion)
-}
-```
-
-### Tradeoffs
+Each incompatible schema change would append `PROFILES_DEVELOPMENT_VERSION_<N> = <N>`, and tests would compare against the highest numeric value.
 
 **Pros:**
 
 - Works in every language directly from `protoc` with no custom build glue.
-- Confined to `v1development` and removed when moving to `v1`, so nothing leaks into stable OTLP.
-- Catches both wire-breaking and semantic-only version bumps, with no false positives on compatible releases.
+- Catches both wire-breaking and semantic-only bumps, with no false positives on compatible releases.
 
 **Cons:**
 
-- Uses an enum as a workaround for `proto3` lacking constants.
-- Emits an unused public enum type (plus `UNSPECIFIED = 0`) in every generated language binding (for example, a standalone `ProfilesDevelopmentVersion.java` with `java_multiple_files = true`).
-
-## Alternatives Considered
-
-### Generate a Go constant in `opentelemetry-proto-go`
-
-Parse the `profiles.proto` comment in `opentelemetry-proto-go`'s `Makefile` during `make protobuf` and emit `const DevelopmentVersion = "N"` in `otlp/profiles/v1development` and `slim/otlp/profiles/v1development`.
-
-**Pros:**
-
-- Keeps `.proto` clean with no extra public types.
-- Catches both wire and semantic bumps, with no false positives on compatible releases.
-
-**Cons:**
-
-- Only covers Go; other language bindings would each need custom build glue outside `protoc`.
-- Adds a non-`protoc` generated file to `opentelemetry-proto-go`, where all package code currently comes directly from `protoc`.
+- Uses an enum as a workaround for `proto3` lacking constants and emits an unused public enum type (plus `UNSPECIFIED = 0`) in every generated language binding.
+- `opentelemetry-proto` maintainers preferred not affecting every language binding for a test guardrail ([opentelemetry-proto#903](https://github.com/open-telemetry/opentelemetry-proto/pull/903)).
 
 ### YAML registry (Weaver) or Thrift IDL in `opentelemetry-proto`
 

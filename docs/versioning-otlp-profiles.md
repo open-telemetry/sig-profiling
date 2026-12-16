@@ -57,7 +57,7 @@ Values follow this template:
 
 `revision` is a positive base-10 integer (with no leading zeros). Revision `1` is the first revision. Revisions are continuous across maturity changes within `v1development`; a maturity change alone does not change the revision.
 
-Revisions are recorded in the `ProfilesDevelopmentVersion` enum in [`profiles.proto`](https://github.com/open-telemetry/opentelemetry-proto/blob/main/opentelemetry/proto/profiles/v1development/profiles.proto) (see [Exposing the OTLP Profiles Development Version](./exposing-profiles-development-version.md)). The highest numeric value is the current revision, and `PROFILES_DEVELOPMENT_VERSION_UNSPECIFIED` (`0`) is never used. Each incompatible Profiles schema change, including changes that break wire compatibility or prevent correct interpretation of requests or responses, appends a new value incremented by one. Compatible changes retain the current revision. Between `opentelemetry-proto` releases, the revision may increase by more than one, so intermediate revisions may not correspond to a release. Servers match the revision against the exact set of revisions they support; ordering alone does not imply compatibility.
+The revision documented in [`profiles.proto`](https://github.com/open-telemetry/opentelemetry-proto/blob/8c881680d50297009b1855f688dcfb17429d63b1/opentelemetry/proto/profiles/v1development/profiles.proto) increments by one for each incompatible Profiles schema change, including changes that break wire compatibility or prevent correct interpretation of requests or responses. Compatible changes retain the current value. Between `opentelemetry-proto` releases, the revision may increase by more than one and gaps may occur. Servers match the revision against the exact set of revisions they support; ordering alone does not imply compatibility. For Go bindings, `opentelemetry-proto-go` generates a temporary `DevelopmentVersion` constant from this comment so implementations such as the Collector can detect version bumps in CI (see [Exposing the OTLP Profiles Development Version](./exposing-profiles-development-version.md)).
 
 ### Client behavior
 
@@ -94,7 +94,7 @@ Roll out the mechanism in this order:
 
 Servers released before this mechanism may ignore the metadata and accept newer payloads. The mechanism cannot prevent this retroactively, so the rejection guarantee applies only to version-aware servers.
 
-No discovery, preflight, or acknowledgement is required. The mechanism (both the request metadata and the `ProfilesDevelopmentVersion` enum) is retired when Profiles move from `v1development` to the `v1` service and `/v1/profiles` at Release Candidate. Clients and servers **MUST NOT** use this metadata with the `v1` Profiles service.
+No discovery, preflight, or acknowledgement is required. The mechanism (including the temporary `DevelopmentVersion` constants and generator tooling in `opentelemetry-proto-go`, tracked in [#263](https://github.com/open-telemetry/sig-profiling/issues/263)) is retired when Profiles move from `v1development` to the `v1` service and `/v1/profiles` at Release Candidate. Clients and servers **MUST NOT** use this metadata with the `v1` Profiles service.
 
 ## Alternatives Considered
 
